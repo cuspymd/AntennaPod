@@ -10,11 +10,19 @@ public final class FeedEpisodeLimitPreferences {
     private FeedEpisodeLimitPreferences() {
     }
 
-    public static int getLimit(Context context, long feedId) {
-        return PreferenceManager.getDefaultSharedPreferences(context).getInt(PREF_PREFIX + feedId, UNLIMITED);
+    public static int getLimit(Context context, String feedDownloadUrl) {
+        if (feedDownloadUrl == null) {
+            return UNLIMITED;
+        }
+        return PreferenceManager.getDefaultSharedPreferences(context)
+                .getInt(PREF_PREFIX + feedDownloadUrl, UNLIMITED);
     }
 
-    public static void setLimit(Context context, long feedId, int limit) {
-        PreferenceManager.getDefaultSharedPreferences(context).edit().putInt(PREF_PREFIX + feedId, limit).apply();
+    public static void setLimit(Context context, String feedDownloadUrl, int limit) {
+        if (feedDownloadUrl == null) {
+            return;
+        }
+        PreferenceManager.getDefaultSharedPreferences(context).edit()
+                .putInt(PREF_PREFIX + feedDownloadUrl, limit).apply();
     }
 }
