@@ -33,7 +33,7 @@ public class FeedEpisodeLimitCleanup {
                     || item.getFeed() == null || item.getFeed().isLocalFeed()) {
                 continue;
             }
-            int limit = FeedEpisodeLimitPreferences.getLimit(context, item.getFeed().getDownloadUrl());
+            int limit = FeedEpisodeLimitPreferences.getLimit(context, item.getFeedId());
             if (limit <= FeedEpisodeLimitPreferences.UNLIMITED) {
                 continue;
             }

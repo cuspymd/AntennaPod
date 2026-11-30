@@ -8,6 +8,7 @@ import android.os.ParcelFileDescriptor;
 import android.text.format.Formatter;
 import android.util.Log;
 import de.danoeh.antennapod.storage.database.PodDBAdapter;
+import de.danoeh.antennapod.storage.preferences.FeedEpisodeLimitPreferences;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.IOUtils;
 
@@ -87,6 +88,7 @@ public class DatabaseExporter {
             }
             db.close();
 
+            FeedEpisodeLimitPreferences.clearAll(context);
             File currentDB = context.getDatabasePath(PodDBAdapter.DATABASE_NAME);
             if (!currentDB.delete()) {
                 throw new IOException("Unable to delete old database");

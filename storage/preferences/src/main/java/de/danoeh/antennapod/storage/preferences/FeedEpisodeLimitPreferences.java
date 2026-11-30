@@ -1,6 +1,7 @@
 package de.danoeh.antennapod.storage.preferences;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import androidx.preference.PreferenceManager;
 
 public final class FeedEpisodeLimitPreferences {
@@ -10,19 +11,22 @@ public final class FeedEpisodeLimitPreferences {
     private FeedEpisodeLimitPreferences() {
     }
 
-    public static int getLimit(Context context, String feedDownloadUrl) {
-        if (feedDownloadUrl == null) {
-            return UNLIMITED;
-        }
-        return PreferenceManager.getDefaultSharedPreferences(context)
-                .getInt(PREF_PREFIX + feedDownloadUrl, UNLIMITED);
+    public static int getLimit(Context context, long feedId) {
+        return PreferenceManager.getDefaultSharedPreferences(context).getInt(PREF_PREFIX + feedId, UNLIMITED);
     }
 
-    public static void setLimit(Context context, String feedDownloadUrl, int limit) {
-        if (feedDownloadUrl == null) {
-            return;
+    public static void setLimit(Context context, long feedId, int limit) {
+        PreferenceManager.getDefaultSharedPreferences(context).edit().putInt(PREF_PREFIX + feedId, limit).apply();
+    }
+
+    public static void clearAll(Context context) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String key : prefs.getAll().keySet()) {
+            if (key.startsWith(PREF_PREFIX)) {
+                editor.remove(key);
+            }
         }
-        PreferenceManager.getDefaultSharedPreferences(context).edit()
-                .putInt(PREF_PREFIX + feedDownloadUrl, limit).apply();
+        editor.apply();
     }
 }

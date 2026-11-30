@@ -236,8 +236,7 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         episodeLimitPreference.setEntries(episodeLimitEntries);
         episodeLimitPreference.setEntryValues(episodeLimitEntryValues);
         episodeLimitPreference.setOnPreferenceChangeListener((preference, newValue) -> {
-            FeedEpisodeLimitPreferences.setLimit(getContext(), feed.getDownloadUrl(),
-                    Integer.parseInt((String) newValue));
+            FeedEpisodeLimitPreferences.setLimit(getContext(), feed.getId(), Integer.parseInt((String) newValue));
             updateEpisodeLimitSummary();
             Context appContext = getContext().getApplicationContext();
             Completable.fromAction(() -> FeedEpisodeLimitCleanup.performCleanup(appContext, 0))
@@ -352,7 +351,7 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
 
     private void updateEpisodeLimitSummary() {
         ListPreference episodeLimitPreference = findPreference(PREF_EPISODE_LIMIT);
-        int limit = FeedEpisodeLimitPreferences.getLimit(getContext(), feed.getDownloadUrl());
+        int limit = FeedEpisodeLimitPreferences.getLimit(getContext(), feed.getId());
         if (limit == FeedEpisodeLimitPreferences.UNLIMITED) {
             episodeLimitPreference.setSummary(R.string.pref_episode_cache_unlimited);
         } else {
