@@ -65,9 +65,9 @@ import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.model.feed.Chapter;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
-import de.danoeh.antennapod.model.playback.Playable;
 import de.danoeh.antennapod.playback.cast.CastEnabledActivity;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
+import io.reactivex.rxjava3.core.Completable;
 import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
@@ -206,9 +206,7 @@ public class AudioPlayerFragment extends Fragment implements
                     && PlaybackPreferences.getCurrentPlayerStatus() == PlaybackPreferences.PLAYER_STATUS_PLAYING) {
                 PlaybackController.bindToMedia3Service(getContext(), MediaController::pause);
             } else {
-                new PlaybackServiceStarter(getContext(), currentMedia)
-                        .callEvenIfRunning(true)
-                        .start();
+                new PlaybackServiceStarter(getContext(), currentMedia).start();
             }
         });
         butFF.setOnClickListener(v -> {
@@ -238,7 +236,7 @@ public class AudioPlayerFragment extends Fragment implements
             return;
         }
         if (FeedItemEvent.indexOfItemWithId(event.items, currentMedia.getItemId()) != -1) {
-            AudioPlayerFragment.this.loadMediaInfo(false);
+            AudioPlayerFragment.this.loadMediaInfo();
         }
         if (event.items.isEmpty()) {
             // The unread update event is sometimes abused to trigger UI updates
@@ -273,16 +271,14 @@ public class AudioPlayerFragment extends Fragment implements
         txtvPlaybackSpeed.setText(speedStr);
     }
 
-    private void loadMediaInfo(boolean includingChapters) {
+    private void loadMediaInfo() {
         if (disposable != null) {
             disposable.dispose();
         }
         disposable = Maybe.<FeedMedia>create(emitter -> {
             FeedMedia media = DBReader.getFeedMedia(PlaybackPreferences.getCurrentlyPlayingFeedMediaId());
             if (media != null) {
-                if (includingChapters) {
-                    ChapterUtils.loadChapters(media, getContext(), false);
-                }
+                media.setChapters(ChapterUtils.getCachedChapters(media));
                 emitter.onSuccess(media);
             } else {
                 emitter.onComplete();
@@ -293,10 +289,17 @@ public class AudioPlayerFragment extends Fragment implements
         .subscribe(media -> {
             currentMedia = media;
             updateUi();
-            if (media.getChapters() == null && !includingChapters) {
-                loadMediaInfo(true);
+            if (media.getChapters() == null) {
+                loadChapters(media);
             }
         }, error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
+    private void loadChapters(FeedMedia media) {
+        disposable = Completable.fromAction(() -> ChapterUtils.loadChapters(media, getContext(), false))
+                .subscribeOn(Schedulers.computation())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(this::updateUi, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
     private void updateUi() {
@@ -314,7 +317,7 @@ public class AudioPlayerFragment extends Fragment implements
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onPlayerStatusEvent(PlayerStatusEvent event) {
-        loadMediaInfo(false);
+        loadMediaInfo();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -324,14 +327,14 @@ public class AudioPlayerFragment extends Fragment implements
         toolbar.getMenu().findItem(R.id.set_sleeptimer_item).setVisible(!timerActive);
         toolbar.getMenu().findItem(R.id.disable_sleeptimer_item).setVisible(timerActive);
         if (event.isCancelled() || event.wasJustEnabled() || event.isOver()) {
-            AudioPlayerFragment.this.loadMediaInfo(false);
+            AudioPlayerFragment.this.loadMediaInfo();
         }
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        loadMediaInfo(false);
+        loadMediaInfo();
         EventBus.getDefault().register(this);
         txtvRev.setText(NumberFormat.getInstance().format(UserPreferences.getRewindSecs()));
         txtvFF.setText(NumberFormat.getInstance().format(UserPreferences.getFastForwardSecs()));
@@ -354,10 +357,6 @@ public class AudioPlayerFragment extends Fragment implements
             progressIndicator.setVisibility(View.VISIBLE);
         } else if (event.hasEnded()) {
             progressIndicator.setVisibility(View.GONE);
-        } else if (currentMedia != null && !currentMedia.localFileAvailable()) {
-            sbPosition.setSecondaryProgress((int) (event.getProgress() * sbPosition.getMax()));
-        } else {
-            sbPosition.setSecondaryProgress(0);
         }
     }
 
@@ -376,7 +375,7 @@ public class AudioPlayerFragment extends Fragment implements
             currentChapterIndex = Chapter.getAfterPosition(currentMedia.getChapters(), convertedPosition);
         }
         Log.d(TAG, "currentPosition " + Converter.getDurationStringLong(convertedPosition));
-        if (convertedPosition == Playable.INVALID_TIME || convertedDuration == Playable.INVALID_TIME) {
+        if (convertedPosition == FeedMedia.INVALID_TIME || convertedDuration == FeedMedia.INVALID_TIME) {
             Log.w(TAG, "Could not react to position observer update because of invalid time");
             return;
         }
@@ -521,6 +520,13 @@ public class AudioPlayerFragment extends Fragment implements
             startActivity(new OnlineFeedviewActivityStarter(getContext(), feed.getDownloadUrl()).getIntent());
         } else {
             new MainActivityStarter(getContext()).withOpenFeed(feed.getId()).withClearTop().start();
+        }
+    }
+
+    public void updateVideoPlayer() {
+        Fragment cover = getChildFragmentManager().findFragmentByTag("f" + POS_COVER);
+        if (cover instanceof CoverFragment) {
+            ((CoverFragment) cover).updateVideoPlayer();
         }
     }
 
