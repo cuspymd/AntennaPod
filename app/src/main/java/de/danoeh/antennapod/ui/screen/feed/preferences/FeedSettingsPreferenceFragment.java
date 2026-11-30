@@ -35,10 +35,12 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedFilter;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.VolumeAdaptionSetting;
+import de.danoeh.antennapod.net.download.service.episode.autodownload.FeedEpisodeLimitCleanup;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
+import de.danoeh.antennapod.storage.preferences.FeedEpisodeLimitPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.preferences.screen.synchronization.AuthenticationDialog;
 import de.danoeh.antennapod.ui.screen.feed.RenameFeedDialog;
@@ -71,6 +73,8 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
     private static final String PREF_TAGS = "tags";
     private static final String PREF_EDIT_FEED_URL = "editFeedUrl";
     private static final String PREF_RECONNECT_LOCAL_FOLDER = "reconnectLocalFolder";
+    private static final String PREF_EPISODE_LIMIT = "feedEpisodeLimit";
+    private static final int[] EPISODE_LIMIT_VALUES = {FeedEpisodeLimitPreferences.UNLIMITED, 1, 3, 5, 10, 20};
 
     private Feed feed;
     private Disposable disposable;
@@ -141,9 +145,11 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
                     updateAutoDeleteSummary();
                     updateAutoDownloadEnabledSummary();
                     updateNewEpisodesActionSummary();
+                    updateEpisodeLimitSummary();
 
                     findPreference(PREF_RECONNECT_LOCAL_FOLDER).setVisible(feed.isLocalFeed());
                     if (feed.isLocalFeed()) {
+                        findPreference(PREF_EPISODE_LIMIT).setVisible(false);
                         findPreference(PREF_AUTHENTICATION).setVisible(false);
                         findPreference(PREF_AUTODOWNLOAD).setVisible(false);
                         findPreference(PREF_EPISODE_FILTER).setVisible(false);
@@ -216,6 +222,26 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
                     FeedPreferences.AutoDeleteAction.fromCode(Integer.parseInt((String) newValue)));
             DBWriter.setFeedPreferences(feedPreferences);
             updateAutoDeleteSummary();
+            return false;
+        });
+        ListPreference episodeLimitPreference = findPreference(PREF_EPISODE_LIMIT);
+        String[] episodeLimitEntries = new String[EPISODE_LIMIT_VALUES.length];
+        String[] episodeLimitEntryValues = new String[EPISODE_LIMIT_VALUES.length];
+        for (int i = 0; i < EPISODE_LIMIT_VALUES.length; i++) {
+            int value = EPISODE_LIMIT_VALUES[i];
+            episodeLimitEntries[i] = value == FeedEpisodeLimitPreferences.UNLIMITED
+                    ? getString(R.string.pref_episode_cache_unlimited) : String.valueOf(value);
+            episodeLimitEntryValues[i] = String.valueOf(value);
+        }
+        episodeLimitPreference.setEntries(episodeLimitEntries);
+        episodeLimitPreference.setEntryValues(episodeLimitEntryValues);
+        episodeLimitPreference.setOnPreferenceChangeListener((preference, newValue) -> {
+            FeedEpisodeLimitPreferences.setLimit(getContext(), feed.getId(), Integer.parseInt((String) newValue));
+            updateEpisodeLimitSummary();
+            Context appContext = getContext().getApplicationContext();
+            Completable.fromAction(() -> FeedEpisodeLimitCleanup.performCleanup(appContext, 0))
+                    .subscribeOn(Schedulers.io())
+                    .subscribe(() -> { }, error -> Log.e(TAG, Log.getStackTraceString(error)));
             return false;
         });
         ListPreference volumeAdaptationPreference = findPreference("volumeReduction");
@@ -321,6 +347,18 @@ public class FeedSettingsPreferenceFragment extends PreferenceFragmentCompat {
         };
         autoDeletePreference.setSummary(summary);
         autoDeletePreference.setValue("" + feedPreferences.getAutoDeleteAction().code);
+    }
+
+    private void updateEpisodeLimitSummary() {
+        ListPreference episodeLimitPreference = findPreference(PREF_EPISODE_LIMIT);
+        int limit = FeedEpisodeLimitPreferences.getLimit(getContext(), feed.getId());
+        if (limit == FeedEpisodeLimitPreferences.UNLIMITED) {
+            episodeLimitPreference.setSummary(R.string.pref_episode_cache_unlimited);
+        } else {
+            episodeLimitPreference.setSummary(getResources().getQuantityString(
+                    R.plurals.feed_episode_limit_summary, limit, limit));
+        }
+        episodeLimitPreference.setValue(String.valueOf(limit));
     }
 
     private void updateNewEpisodesActionSummary() {

@@ -9,6 +9,7 @@ Do not ask for permission before making initial code changes.
 Do not add any comments to the code you write, but also do not remove comments that are already in the code.
 Whenever you add a user-visible string, add it to `:ui:i18n` so it can be translated. Do not start new strings files anywhere else.
 Only ever edit the English strings file at `ui/i18n/src/main/res/values/strings.xml`. Never modify translated strings files under `values-*/`.
+Exception: for local-only changes that will not be submitted upstream (merged only into `develop-with-master`), also add the Korean translations to `ui/i18n/src/main/res/values-ko/strings_local.xml`. Never put them into the Weblate-managed `values-ko/strings.xml`.
 Never reference the full package name of classes directly in the code, use imports.
 
 # Running and Testing

@@ -481,6 +481,11 @@
     <string name="pref_followQueue_sum">Jump to next queue item when playback completes</string>
     <string name="pref_auto_delete_playback_sum">Delete episode when playback completes</string>
     <string name="pref_auto_delete_playback_title">Delete after playing</string>
+    <string name="feed_episode_limit_title">Keep downloaded episodes</string>
+    <plurals name="feed_episode_limit_summary">
+        <item quantity="one">Keep only the newest downloaded episode. Older ones are deleted, even if unplayed or in the queue</item>
+        <item quantity="other">Keep only the newest %d downloaded episodes. Older ones are deleted, even if unplayed or in the queue</item>
+    </plurals>
     <string name="pref_auto_delete_title">Automatic deletion</string>
     <string name="pref_auto_delete_sum">Delete episodes after playing or when automatic download needs space</string>
     <string name="pref_auto_local_delete_title">Auto delete from local folders</string>

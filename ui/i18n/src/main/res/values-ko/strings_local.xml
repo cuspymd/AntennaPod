@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feed_episode_limit_title">다운로드한 에피소드 유지</string>
+    <plurals name="feed_episode_limit_summary">
+        <item quantity="other">최신 다운로드 에피소드 %d개만 유지, 오래된 에피소드는 재생 전이거나 대기열에 있어도 삭제</item>
+    </plurals>
+</resources>
