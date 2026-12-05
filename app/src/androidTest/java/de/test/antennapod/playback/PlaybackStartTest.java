@@ -1,10 +1,11 @@
 package de.test.antennapod.playback;
 
 import android.content.Context;
+import android.content.Intent;
 import android.util.Log;
-import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.rule.ActivityTestRule;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.playback.service.PlaybackServiceInterface;
@@ -12,6 +13,7 @@ import de.danoeh.antennapod.playback.service.PlaybackServiceStarter;
 import de.test.antennapod.ui.UITestUtils;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
@@ -23,7 +25,8 @@ public class PlaybackStartTest {
     private static final long TIMEOUT_MS = 20000;
     private UITestUtils uiTestUtils;
     private Context context;
-    private ActivityScenario<MainActivity> scenario;
+    @Rule
+    public ActivityTestRule<MainActivity> activityRule = new ActivityTestRule<>(MainActivity.class, false, false);
 
     @Before
     public void setUp() throws Exception {
@@ -32,15 +35,12 @@ public class PlaybackStartTest {
         uiTestUtils.setMediaFileName("30sec.mp3");
         uiTestUtils.setup();
         uiTestUtils.addLocalFeedData(true);
-        scenario = ActivityScenario.launch(MainActivity.class);
+        activityRule.launchActivity(new Intent());
         Thread.sleep(2000);
     }
 
     @After
     public void tearDown() throws Exception {
-        if (scenario != null) {
-            scenario.close();
-        }
         uiTestUtils.tearDown();
     }
 
