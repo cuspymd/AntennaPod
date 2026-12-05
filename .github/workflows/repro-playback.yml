@@ -1,0 +1,59 @@
+name: Repro playback start
+
+on:
+  push:
+    branches: [ 'repro-playback-*' ]
+  workflow_dispatch:
+
+jobs:
+  repro:
+    name: "Repro API ${{ matrix.api-level }} ${{ matrix.target }}"
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api-level: 36
+            target: google_apis
+          - api-level: 36
+            target: aosp_atd
+    steps:
+      - name: Remove unused packages to save space
+        run: |
+          sudo apt-get remove firefox google-chrome-stable microsoft-edge-stable snapd azure-cli || true
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: Set up JDK 21
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+      - name: Build with Gradle
+        run: |
+          for i in 1 2 3; do
+            ./gradlew assemblePlayDebugAndroidTest -PtestBuildType=debug && exit 0
+            sleep 60
+          done
+          exit 1
+      - name: Pre-resolve connected test dependencies
+        run: ./gradlew :app:connectedPlayDebugAndroidTest -PtestBuildType=debug --dry-run || true
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android Emulator repro
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash .github/workflows/repro-playback.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: repro-${{ github.ref_name }}-${{ matrix.api-level }}-${{ matrix.target }}
+          path: repro-out/
